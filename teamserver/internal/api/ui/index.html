@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism C2</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b0b;
+      --panel: #0d1212;
+      --panel-2: #121b1a;
+      --line: #22332f;
+      --text: #dfebe5;
+      --muted: #70817c;
+      --green: #79f1b0;
+      --green-bg: #153a29;
+      --amber: #f1bd69;
+      --red: #ff756e;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { height: 100%; display: grid; grid-template-rows: 64px 1fr 104px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--line); background: #0a0f0f; }
+    .brand { display: flex; align-items: center; gap: 12px; color: var(--green); font-size: 15px; letter-spacing: .16em; }
+    .mark { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--green); transform: rotate(45deg); }
+    .mark span { transform: rotate(-45deg); font-size: 12px; }
+    .connection { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+    .connection.connected { color: var(--green); }
+    .connection.failed { color: var(--red); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+    .body { min-height: 0; display: grid; grid-template-columns: 270px 1fr; }
+    .sidebar { min-height: 0; overflow: auto; padding: 22px 14px; border-right: 1px solid var(--line); background: #0a0f0f; }
+    .eyebrow { margin: 0 10px 12px; color: var(--muted); font-size: 10px; letter-spacing: .15em; text-transform: uppercase; }
+    .agent { width: 100%; display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+    .agent:hover { border-color: var(--line); background: var(--panel-2); }
+    .agent.active { border-color: #2f704f; background: var(--green-bg); }
+    .agent .dot { width: 6px; height: 6px; box-shadow: none; color: var(--green); }
+    .agent .dot.dead { color: var(--red); }
+    .agent .name { color: var(--text); }
+    .agent .detail { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .agent .pid { color: var(--muted); font-size: 10px; }
+    .module-summary { display: flex; justify-content: space-between; gap: 8px; margin: 24px 10px 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+    .module-summary strong { color: var(--green); font-weight: 500; }
+    .main { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(circle at 80% 0, #12271e 0, transparent 35%), var(--bg); }
+    .main-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px 14px; }
+    .target { color: var(--green); }
+    .target span { color: var(--muted); }
+    .badge { padding: 4px 8px; border: 1px solid #2d6c4c; border-radius: 999px; color: var(--green); background: var(--green-bg); font-size: 10px; letter-spacing: .08em; }
+    .log { flex: 1; min-height: 0; overflow: auto; padding: 18px 28px; }
+    .line { display: grid; grid-template-columns: 78px 100px 1fr; gap: 12px; margin-bottom: 12px; color: #b2c3bb; }
+    .time { color: var(--muted); }
+    .kind { color: var(--amber); }
+    .line strong { color: var(--text); font-weight: 500; white-space: pre-wrap; word-break: break-word; }
+    .line.error strong { color: var(--red); }
+    .composer { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); background: rgba(13, 18, 18, .97); }
+    .palette-trigger { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: 10px 13px; border: 1px solid #356047; border-radius: 8px; background: var(--green-bg); color: var(--green); text-align: left; cursor: pointer; }
+    .palette-trigger:hover { border-color: var(--green); }
+    .palette-trigger small { display: block; max-width: 210px; margin-top: 2px; overflow: hidden; color: #a8cbb5; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .palette-trigger kbd { padding: 3px 6px; border: 1px solid #466c55; border-radius: 4px; color: #c7e9d3; font-size: 10px; }
+    .command { min-width: 0; display: flex; flex: 1; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #090d0d; }
+    .command input { min-width: 0; flex: 1; padding: 0 14px; border: 0; outline: 0; background: transparent; color: var(--text); }
+    .command input::placeholder { color: #53635e; }
+    .send { padding: 0 19px; border: 0; border-left: 1px solid #315c45; background: var(--green); color: #07100b; font-weight: 700; cursor: pointer; }
+    .send:hover { background: #a4ffca; }
+    .overlay { position: fixed; inset: 0; display: none; place-items: start center; padding-top: 12vh; background: rgba(0,0,0,.7); backdrop-filter: blur(6px); z-index: 5; }
+    .overlay.open { display: grid; }
+    .palette { width: min(680px, calc(100vw - 28px)); overflow: hidden; border: 1px solid #3d504b; border-radius: 14px; background: #111918; box-shadow: 0 28px 90px #000; }
+    .search { display: flex; align-items: center; gap: 10px; padding: 16px; border-bottom: 1px solid var(--line); color: var(--muted); }
+    .search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 15px; }
+    .search kbd { padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; font-size: 10px; }
+    .results { max-height: 60vh; overflow: auto; padding: 10px; }
+    .group-title { padding: 10px 10px 6px; color: var(--muted); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+    .item { width: 100%; display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 11px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+    .item:hover, .item.selected { border-color: #355b43; background: #152a1e; }
+    .item-icon { color: var(--green); text-align: center; }
+    .item-label { color: var(--text); }
+    .item-help { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+    .item-key { color: var(--muted); font-size: 10px; }
+    .empty { padding: 20px 10px; color: var(--muted); text-align: center; }
+    .login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); z-index: 10; }
+    .login form { width: min(360px, calc(100vw - 32px)); padding: 32px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px #000; }
+    .login h1 { margin: 0 0 8px; color: var(--green); font-size: 19px; letter-spacing: .16em; }
+    .login p { margin: 0 0 20px; color: var(--muted); font-size: 11px; }
+    .login input { display: block; width: 100%; margin: 9px 0; padding: 11px 12px; border: 1px solid var(--line); border-radius: 7px; outline: 0; background: #090d0d; color: var(--text); }
+    .login button { width: 100%; margin-top: 10px; padding: 11px; border: 0; border-radius: 7px; background: var(--green); color: #07100b; font-weight: 700; cursor: pointer; }
+    @media (max-width: 760px) {
+      .app { grid-template-rows: 58px 1fr auto; }
+      .topbar { padding: 0 14px; }
+      .connection { font-size: 0; }
+      .connection .dot { font-size: initial; }
+      .body { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .main-head, .log { padding-left: 16px; padding-right: 16px; }
+      .composer { flex-wrap: wrap; padding: 12px; }
+      .palette-trigger, .command { width: 100%; }
+      .palette-trigger { justify-content: space-between; }
+      .command { height: 44px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="login" class="login">
+    <form id="login-form">
+      <h1>PRISM</h1>
+      <p>Operator console / authenticated control plane</p>
+      <input id="user" placeholder="Username" value="operator" autocomplete="username">
+      <input id="pass" type="password" placeholder="Password" autocomplete="current-password">
+      <button type="submit">AUTHENTICATE</button>
+    </form>
+  </div>
+  <main id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand"><div class="mark"><span>+</span></div><span>PRISM</span></div>
+      <div id="ws-status" class="connection"><i class="dot"></i><span>DISCONNECTED</span></div>
+    </header>
+    <section class="body">
+      <aside class="sidebar">
+        <p class="eyebrow">Active agents / <span id="agent-count">0</span></p>
+        <div id="agent-list"></div>
+        <div class="module-summary"><span>MODULE CATALOG</span><strong id="module-count">0 available</strong></div>
+      </aside>
+      <section class="main">
+        <div class="main-head"><div id="target" class="target"><span>target / </span>NO AGENT SELECTED</div><span id="hollow-badge" class="badge">NO TARGET</span></div>
+        <div id="log" class="log"><div class="empty">Select an agent to view task history.</div></div>
+      </section>
+    </section>
+    <footer class="composer">
+      <button id="palette-open" class="palette-trigger" type="button"><span><b id="selected-label">Shell</b><small id="selected-help">Run a command on target</small></span><kbd>Ctrl/Cmd K</kbd></button>
+      <form id="task-form" class="command"><input id="task-data" placeholder="Enter command or data..." autocomplete="off"><button class="send" type="submit">SEND</button></form>
+    </footer>
+  </main>
+  <div id="palette-overlay" class="overlay" role="dialog" aria-modal="true" aria-label="Choose task">
+    <div class="palette">
+      <div class="search"><span>/</span><input id="palette-search" placeholder="Search tasks and modules..." autocomplete="off"><kbd>ESC</kbd></div>
+      <div id="palette-results" class="results"></div>
+    </div>
+  </div>
+  <script>
+    let token = '';
+    let activeAgent = '';
+    let ws = null;
+    let modules = [];
+    let selectedCommand = null;
+    let paletteIndex = 0;
+
+    const coreCommands = [
+      { group: 'Core', icon: '>', label: 'Shell', help: 'Run a command on the selected agent', type: 'shell', placeholder: 'Enter command or data...' },
+      { group: 'Core', icon: '+', label: 'Sysinfo', help: 'Collect host and process metadata', type: 'sysinfo', placeholder: 'No arguments required' },
+      { group: 'Core', icon: '[]', label: 'Screenshot', help: 'Capture the current desktop', type: 'screenshot', placeholder: 'No arguments required' },
+      { group: 'Files', icon: '/', label: 'File list', help: 'List a directory and return entries', type: 'file_list', placeholder: 'Path to list' },
+      { group: 'Files', icon: 'p', label: 'PWD', help: 'Show the current working directory', type: 'pwd', placeholder: 'No arguments required' },
+      { group: 'Files', icon: '>', label: 'CD', help: 'Change the working directory', type: 'cd', placeholder: 'Directory path' },
+      { group: 'Files', icon: '=', label: 'Upload', help: 'Send a file to the selected agent', type: 'upload', placeholder: 'Path and upload data' },
+      { group: 'Files', icon: '<', label: 'Download', help: 'Retrieve a file from the selected agent', type: 'download', placeholder: 'File path' },
+      { group: 'Session', icon: '~', label: 'Set sleep', help: 'Change beacon interval in milliseconds', type: 'set_sleep', placeholder: 'Milliseconds' },
+      { group: 'Session', icon: '%', label: 'Set jitter', help: 'Change beacon jitter percentage', type: 'set_jitter', placeholder: 'Percent, 0-100' },
+      { group: 'Session', icon: '@', label: 'Switch transport', help: 'Select HTTPS or DNS transport by ID', type: 'switch_transport', placeholder: '0 = HTTPS, 1 = DNS' },
+      { group: 'Session', icon: 'x', label: 'Exit', help: 'Request agent shutdown', type: 'exit', placeholder: 'No arguments required' },
+      { group: 'Deployment', icon: 'd', label: 'Deploy implant', help: 'Send the configured implant to the target', type: 'deploy', data: 'dllhost', placeholder: 'Hollow target, default dllhost' }
+    ];
+
+    function el(tag, attrs, ...children) {
+      const node = document.createElement(tag);
+      if (attrs) for (const key in attrs) {
+        if (key === 'class') node.className = attrs[key];
+        else if (key === 'style') node.style.cssText = attrs[key];
+        else if (key.startsWith('on') && typeof attrs[key] === 'function') node.addEventListener(key.slice(2).toLowerCase(), attrs[key]);
+        else node.setAttribute(key, attrs[key]);
+      }
+      for (const child of children) {
+        if (child == null) continue;
+        node.appendChild(typeof child === 'string' ? document.createTextNode(child) : child);
+      }
+      return node;
+    }
+
+    const api = (path, opts = {}) => fetch(path, {
+      ...opts,
+      headers: { ...opts.headers, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      credentials: 'same-origin'
+    });
+
+    function setConnection(state, label) {
+      const status = document.getElementById('ws-status');
+      status.className = 'connection ' + state;
+      status.querySelector('span').textContent = label;
+    }
+
+    function formatBytes(size) {
+      if (!Number.isFinite(size)) return 'size unknown';
+      if (size < 1024) return size + ' B';
+      if (size < 1024 * 1024) return (size / 1024).toFixed(1) + ' KB';
+      return (size / 1024 / 1024).toFixed(1) + ' MB';
+    }
+
+    function moduleCommands() {
+      const entries = [];
+      for (const mod of modules) {
+        const detail = `${mod.category || 'module'} · ${formatBytes(mod.size)}`;
+        entries.push({ group: 'Modules / ' + (mod.category || 'other'), icon: '+', label: 'Load ' + mod.name, help: 'Fetch and load · ' + detail, type: 'load_module', data: mod.name, placeholder: 'Module name', module: mod.name });
+        entries.push({ group: 'Modules / ' + (mod.category || 'other'), icon: '>', label: 'Run ' + mod.name, help: 'Execute module · ' + detail, type: 'run_module', data: mod.name + ' ', placeholder: 'Arguments for ' + mod.name, module: mod.name });
+        entries.push({ group: 'Modules / ' + (mod.category || 'other'), icon: '-', label: 'Unload ' + mod.name, help: 'Free module from target · ' + detail, type: 'unload_module', data: mod.name, placeholder: 'Module name', module: mod.name });
+        if (mod.category === 'elevation') entries.push({ group: 'Elevate', icon: '^', label: 'Elevate with ' + mod.name, help: 'Run elevation module · ' + detail, type: 'elevate', data: mod.name + ' ', placeholder: 'Arguments for ' + mod.name, module: mod.name });
+      }
+      return entries;
+    }
+
+    function allCommands() {
+      return coreCommands.concat(moduleCommands()).sort((a, b) => a.group.localeCompare(b.group) || a.label.localeCompare(b.label));
+    }
+
+    function chooseCommand(command) {
+      selectedCommand = command;
+      document.getElementById('selected-label').textContent = command.label;
+      document.getElementById('selected-help').textContent = command.help;
+      const input = document.getElementById('task-data');
+      input.placeholder = command.placeholder || 'Enter command or data...';
+      input.value = command.data || '';
+      closePalette();
+      input.focus();
+    }
+
+    function renderPalette() {
+      const query = document.getElementById('palette-search').value.toLowerCase().trim();
+      const items = allCommands().filter(command => `${command.group} ${command.label} ${command.help}`.toLowerCase().includes(query));
+      const result = document.getElementById('palette-results');
+      result.textContent = '';
+      let group = '';
+      items.forEach((command, itemIndex) => {
+        if (command.group !== group) {
+          group = command.group;
+          result.appendChild(el('div', { class: 'group-title' }, group));
+        }
+        const item = el('button', { class: 'item' + (itemIndex === paletteIndex ? ' selected' : ''), type: 'button' });
+        item.appendChild(el('span', { class: 'item-icon' }, command.icon));
+        const copy = el('span');
+        copy.appendChild(el('b', { class: 'item-label' }, command.label));
+        copy.appendChild(el('small', { class: 'item-help' }, command.help));
+        item.appendChild(copy);
+        item.appendChild(el('span', { class: 'item-key' }, command.module ? command.module : ''));
+        item.addEventListener('click', () => chooseCommand(command));
+        result.appendChild(item);
+      });
+      if (!items.length) result.appendChild(el('div', { class: 'empty' }, modules.length ? 'No matching tasks or modules.' : 'No modules are loaded in the teamserver catalog yet.'));
+    }
+
+    function openPalette() {
+      const overlay = document.getElementById('palette-overlay');
+      overlay.classList.add('open');
+      document.getElementById('palette-search').value = '';
+      paletteIndex = 0;
+      renderPalette();
+      document.getElementById('palette-search').focus();
+    }
+
+    function closePalette() {
+      document.getElementById('palette-overlay').classList.remove('open');
+    }
+
+    function renderAgents(agents) {
+      const list = document.getElementById('agent-list');
+      list.textContent = '';
+      document.getElementById('agent-count').textContent = String((agents || []).length).padStart(2, '0');
+      if (!agents || !agents.length) {
+        list.appendChild(el('div', { class: 'empty' }, 'No agents checked in.'));
+        return;
+      }
+      if (!activeAgent || !agents.some(agent => agent.id === activeAgent)) activeAgent = agents[0].id;
+      for (const agent of agents) {
+        const selected = agent.id === activeAgent;
+        const button = el('button', { class: 'agent' + (selected ? ' active' : ''), type: 'button' });
+        const dot = el('i', { class: 'dot' + (agent.alive ? '' : ' dead') });
+        const copy = el('span');
+        copy.appendChild(el('b', { class: 'name' }, (agent.id || '').slice(0, 18)));
+        const image = (agent.image_name || '').split('\\').pop();
+        copy.appendChild(el('small', { class: 'detail' }, `${image || 'unknown.exe'} · ${agent.arch || '?'}`));
+        button.appendChild(dot);
+        button.appendChild(copy);
+        button.appendChild(el('span', { class: 'pid' }, agent.pid ? String(agent.pid) : '--'));
+        button.addEventListener('click', () => { activeAgent = agent.id; renderAgents(agents); loadHistory(); });
+        list.appendChild(button);
+      }
+    }
+
+    async function refreshAgents() {
+      const response = await api('/api/agents');
+      if (!response.ok) return;
+      const agents = await response.json();
+      renderAgents(agents || []);
+      const active = (agents || []).find(agent => agent.id === activeAgent);
+      const target = document.getElementById('target');
+      const badge = document.getElementById('hollow-badge');
+      if (!active) {
+        target.textContent = 'NO AGENT SELECTED';
+        badge.textContent = 'NO TARGET';
+        return;
+      }
+      target.textContent = '';
+      target.appendChild(el('span', {}, 'target / '));
+      target.appendChild(document.createTextNode((active.id || '').slice(0, 18)));
+      const image = (active.image_name || '').split('\\').pop();
+      badge.textContent = (active.hollowed ? 'HOLLOW' : 'DIRECT') + (image ? ' · ' + image.toUpperCase() : '');
+    }
+
+    async function refreshModules() {
+      const response = await api('/api/modules');
+      if (!response.ok) return;
+      modules = (await response.json()) || [];
+      document.getElementById('module-count').textContent = modules.length + (modules.length === 1 ? ' available' : ' available');
+      if (document.getElementById('palette-overlay').classList.contains('open')) renderPalette();
+    }
+
+    function appendOutput(type, text, state) {
+      const output = document.getElementById('log');
+      const empty = output.querySelector('.empty');
+      if (empty) output.textContent = '';
+      const row = el('div', { class: 'line' + (state === 'error' ? ' error' : '') });
+      row.appendChild(el('span', { class: 'time' }, new Date().toLocaleTimeString()));
+      row.appendChild(el('span', { class: 'kind' }, '[' + (type || '') + ']'));
+      row.appendChild(el('strong', {}, text == null ? '' : String(text)));
+      output.appendChild(row);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    async function loadHistory() {
+      if (!activeAgent) return;
+      const response = await api('/api/agents/' + encodeURIComponent(activeAgent) + '/tasks');
+      if (!response.ok) return;
+      const history = (await response.json()) || [];
+      const output = document.getElementById('log');
+      output.textContent = '';
+      if (!history.length) { output.appendChild(el('div', { class: 'empty' }, 'No task history for this agent.')); return; }
+      for (const task of history) {
+        if (task.status === 'completed' || task.status === 'error') {
+          const result = await api('/api/tasks/' + task.id);
+          if (result.ok) {
+            const body = await result.json();
+            appendOutput(task.type_name, body.data || '(empty)', task.status);
+            continue;
+          }
+        }
+        appendOutput(task.type_name, task.status, task.status === 'error' ? 'error' : '');
+      }
+    }
+
+    async function sendTask(event) {
+      event.preventDefault();
+      if (!activeAgent) { alert('Select an agent first.'); return; }
+      const command = selectedCommand || coreCommands[0];
+      const data = document.getElementById('task-data').value;
+      const response = await api('/api/tasks', { method: 'POST', body: JSON.stringify({ agent_id: activeAgent, type: command.type, data }) });
+      if (!response.ok) { appendOutput(command.type, 'queue failed (' + response.status + ')', 'error'); return; }
+      const task = await response.json();
+      appendOutput(command.type, 'queued #' + task.id, '');
+      document.getElementById('task-data').value = '';
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const result = await api('/api/tasks/' + task.id);
+        if (!result.ok) continue;
+        const body = await result.json();
+        if (body.status === 'completed' || body.status === 'error') { appendOutput(command.type, body.data || '(empty)', body.status); break; }
+      }
+    }
+
+    function connectWS() {
+      fetch('/api/auth/ws-ticket', { method: 'POST', credentials: 'same-origin' }).then(response => {
+        if (!response.ok) throw new Error('ticket denied');
+        ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+        ws.onopen = () => setConnection('connected', 'CONNECTED');
+        ws.onclose = () => { setConnection('', 'RECONNECTING'); setTimeout(connectWS, 3000); };
+        ws.onmessage = event => {
+          try {
+            const message = JSON.parse(event.data);
+            if (message.type === 'task_created' && message.task) appendOutput(message.task.type_name, 'queued #' + message.task.id, '');
+          } catch (_) {}
+        };
+      }).catch(() => { setConnection('failed', 'AUTH FAILED'); setTimeout(connectWS, 3000); });
+    }
+
+    async function login(event) {
+      event.preventDefault();
+      const response = await fetch('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: document.getElementById('user').value, password: document.getElementById('pass').value }), credentials: 'same-origin' });
+      if (!response.ok) { alert('Authentication failed'); return; }
+      const body = await response.json();
+      const loginBody = Array.isArray(body) ? body[0] : body;
+      token = loginBody.token;
+      document.getElementById('login').hidden = true;
+      document.getElementById('app').hidden = false;
+      selectedCommand = coreCommands[0];
+      connectWS();
+      await Promise.all([refreshAgents(), refreshModules()]);
+      if (activeAgent) loadHistory();
+      setInterval(() => { refreshAgents(); refreshModules(); }, 5000);
+    }
+
+    document.getElementById('login-form').addEventListener('submit', login);
+    document.getElementById('task-form').addEventListener('submit', sendTask);
+    document.getElementById('palette-open').addEventListener('click', openPalette);
+    document.getElementById('palette-search').addEventListener('input', () => { paletteIndex = 0; renderPalette(); });
+    document.getElementById('palette-overlay').addEventListener('click', event => { if (event.target.id === 'palette-overlay') closePalette(); });
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openPalette(); }
+      if (event.key === 'Escape' && document.getElementById('palette-overlay').classList.contains('open')) closePalette();
+      if (!document.getElementById('palette-overlay').classList.contains('open')) return;
+      const items = allCommands().filter(command => `${command.group} ${command.label} ${command.help}`.toLowerCase().includes(document.getElementById('palette-search').value.toLowerCase().trim()));
+      if (event.key === 'ArrowDown') { event.preventDefault(); paletteIndex = Math.min(paletteIndex + 1, items.length - 1); renderPalette(); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); paletteIndex = Math.max(paletteIndex - 1, 0); renderPalette(); }
+      if (event.key === 'Enter' && items[paletteIndex]) chooseCommand(items[paletteIndex]);
+    });
+  </script>
+</body>
+</html>

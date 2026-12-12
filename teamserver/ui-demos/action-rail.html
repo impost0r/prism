@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism UI Demo - Action Rail</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b0b;
+      --panel: #0d1212;
+      --panel-2: #111919;
+      --line: #20302d;
+      --muted: #70807c;
+      --text: #dce9e3;
+      --green: #78f2b2;
+      --green-dim: #173a2b;
+      --amber: #f3bd67;
+      --red: #ff756e;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body { background: var(--bg); color: var(--text); font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    .app { height: 100%; display: grid; grid-template-rows: 64px 1fr 112px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid var(--line); background: #0a0f0f; }
+    .brand { display: flex; align-items: center; gap: 12px; letter-spacing: .16em; font-size: 15px; color: var(--green); }
+    .brand-mark { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid var(--green); color: var(--green); transform: rotate(45deg); }
+    .brand-mark span { transform: rotate(-45deg); font-size: 12px; }
+    .top-meta { display: flex; gap: 18px; color: var(--muted); font-size: 11px; }
+    .connection { display: flex; align-items: center; gap: 7px; color: var(--green); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 12px currentColor; }
+    .body { min-height: 0; display: grid; grid-template-columns: 260px 1fr; }
+    .sidebar { min-height: 0; overflow: auto; padding: 22px 14px; border-right: 1px solid var(--line); background: #0a0f0f; }
+    .eyebrow { margin: 0 10px 12px; color: var(--muted); font-size: 10px; letter-spacing: .15em; text-transform: uppercase; }
+    .agent { width: 100%; display: grid; grid-template-columns: 8px 1fr auto; gap: 10px; align-items: center; padding: 12px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+    .agent:hover { background: var(--panel-2); border-color: var(--line); }
+    .agent.active { background: var(--green-dim); border-color: #2d6b4d; }
+    .agent .dot { width: 6px; height: 6px; color: var(--green); box-shadow: none; }
+    .agent .name { color: var(--text); }
+    .agent .detail { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .agent .pid { color: var(--muted); font-size: 10px; }
+    .console { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: radial-gradient(circle at 75% 0%, #12241c 0, transparent 35%), var(--bg); }
+    .console-head { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px 14px; }
+    .target { color: var(--green); font-size: 14px; }
+    .target span { color: var(--muted); }
+    .badge { padding: 4px 8px; border: 1px solid #2d6b4d; border-radius: 999px; color: var(--green); background: var(--green-dim); font-size: 10px; letter-spacing: .08em; }
+    .log { flex: 1; min-height: 0; overflow: auto; padding: 18px 28px; }
+    .line { display: grid; grid-template-columns: 78px 90px 1fr; gap: 12px; margin-bottom: 12px; color: #b3c4bd; }
+    .time, .kind { color: var(--muted); }
+    .kind { color: var(--amber); }
+    .line strong { color: var(--text); font-weight: 500; }
+    .composer { display: grid; grid-template-columns: 1fr minmax(220px, 34%); gap: 12px; padding: 14px 20px; border-top: 1px solid var(--line); background: rgba(13, 18, 18, .96); }
+    .rail { display: flex; gap: 7px; min-width: 0; overflow-x: auto; }
+    .action { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel-2); color: #a7b8b0; cursor: pointer; }
+    .action:hover { border-color: #42735a; color: var(--text); }
+    .action.active { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+    .action kbd { color: var(--muted); font-size: 10px; }
+    .command { display: flex; min-width: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #090d0d; }
+    .command input { min-width: 0; flex: 1; padding: 0 13px; border: 0; outline: 0; background: transparent; color: var(--text); }
+    .command input::placeholder { color: #53625e; }
+    .send { padding: 0 18px; border: 0; border-left: 1px solid #315c45; background: var(--green); color: #08100c; font-weight: 700; cursor: pointer; }
+    .send:hover { background: #a2ffcb; }
+    @media (max-width: 760px) {
+      .app { grid-template-rows: 58px 1fr auto; }
+      .topbar { padding: 0 14px; }
+      .top-meta { gap: 8px; }
+      .top-meta span:first-child { display: none; }
+      .body { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .console-head, .log { padding-left: 16px; padding-right: 16px; }
+      .composer { grid-template-columns: 1fr; }
+      .rail { padding-bottom: 2px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark"><span>+</span></div><span>PRISM / ACTION RAIL</span></div>
+      <div class="top-meta"><span>operator@c2.local</span><span class="connection"><i class="dot"></i>CONNECTED</span></div>
+    </header>
+    <section class="body">
+      <aside class="sidebar">
+        <p class="eyebrow">Active agents / 03</p>
+        <button class="agent active"><i class="dot"></i><span><b class="name">WIN-LAB-07</b><small class="detail">dllhost.exe · x64</small></span><span class="pid">8420</span></button>
+        <button class="agent"><i class="dot"></i><span><b class="name">DEV-DESKTOP</b><small class="detail">implant.exe · x64</small></span><span class="pid">1912</span></button>
+        <button class="agent"><i class="dot" style="color:var(--red)"></i><span><b class="name">QA-SURFACE</b><small class="detail">last seen 04:12</small></span><span class="pid">--</span></button>
+      </aside>
+      <section class="console">
+        <div class="console-head"><div class="target"><span>target / </span>WIN-LAB-07</div><span class="badge">HOLLOW · DLLHOST.EXE</span></div>
+        <div class="log" id="log">
+          <div class="line"><span class="time">09:41:08</span><span class="kind">CHECKIN</span><strong>Beacon received · sleep 60s · jitter 20%</strong></div>
+          <div class="line"><span class="time">09:40:52</span><span class="kind">SYSINFO</span><strong>Windows 11 Pro 23H2 · user CONTOSO\\operator</strong></div>
+          <div class="line"><span class="time">09:39:16</span><span class="kind">TASK</span><strong>Screenshot completed · 184 KB returned</strong></div>
+        </div>
+      </section>
+    </section>
+    <footer class="composer">
+      <nav class="rail" aria-label="Task actions">
+        <button class="action active" data-action="shell"><span>Shell</span><kbd>1</kbd></button>
+        <button class="action" data-action="sysinfo"><span>Sysinfo</span><kbd>2</kbd></button>
+        <button class="action" data-action="screenshot"><span>Screenshot</span><kbd>3</kbd></button>
+        <button class="action" data-action="file_list"><span>Files</span><kbd>4</kbd></button>
+        <button class="action" data-action="pwd"><span>Location</span><kbd>5</kbd></button>
+        <button class="action" data-action="elevate"><span>Elevate</span><kbd>6</kbd></button>
+        <button class="action" data-action="more"><span>More</span><kbd>...</kbd></button>
+      </nav>
+      <form class="command" id="composer"><input id="input" placeholder="Enter command or data..." autocomplete="off"><button class="send">SEND</button></form>
+    </footer>
+  </main>
+  <script>
+    const log = document.getElementById('log');
+    const input = document.getElementById('input');
+    const buttons = [...document.querySelectorAll('.action')];
+    buttons.forEach(button => button.addEventListener('click', () => {
+      buttons.forEach(item => item.classList.remove('active'));
+      button.classList.add('active');
+      input.placeholder = button.dataset.action === 'shell' ? 'Enter command or data...' : `Configure ${button.dataset.action.replace('_', ' ')}...`;
+      input.focus();
+    }));
+    document.getElementById('composer').addEventListener('submit', event => {
+      event.preventDefault();
+      const value = input.value.trim();
+      if (!value) return;
+      const active = document.querySelector('.action.active span').textContent.toUpperCase();
+      const row = document.createElement('div');
+      row.className = 'line';
+      row.innerHTML = `<span class="time">NOW</span><span class="kind">${active}</span><strong>${value}</strong>`;
+      log.appendChild(row);
+      log.scrollTop = log.scrollHeight;
+      input.value = '';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism UI Demo - Command Palette</title>
+  <style>
+    :root { color-scheme: dark; --bg:#090c0e; --panel:#11171a; --panel-2:#172024; --line:#29363a; --text:#e7f0ed; --muted:#7e9290; --green:#79f0b0; --amber:#f2bd69; --blue:#84c9ff; }
+    * { box-sizing:border-box; } html,body { height:100%; margin:0; }
+    body { background:linear-gradient(145deg,#0b1012,#070909 60%); color:var(--text); font:13px/1.45 Inter,ui-sans-serif,system-ui,sans-serif; }
+    button,input { font:inherit; } button { color:inherit; }
+    .app { height:100%; display:grid; grid-template-rows:72px 1fr 96px; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid var(--line); }
+    .brand { color:var(--green); font:700 14px ui-monospace,monospace; letter-spacing:.2em; }
+    .context { display:flex; align-items:center; gap:12px; color:var(--muted); font-size:12px; }
+    .signal { width:8px; height:8px; border-radius:50%; background:var(--green); box-shadow:0 0 14px var(--green); }
+    .main { min-height:0; display:grid; place-items:center; padding:32px; }
+    .empty { max-width:560px; text-align:center; }
+    .glyph { width:64px; height:64px; display:grid; place-items:center; margin:0 auto 20px; border:1px solid #315843; border-radius:18px; color:var(--green); background:#10251a; font-size:28px; }
+    h1 { margin:0 0 10px; font-size:25px; letter-spacing:-.03em; } .empty p { margin:0; color:var(--muted); }
+    .composer { display:flex; align-items:center; gap:12px; padding:14px 22px; border-top:1px solid var(--line); background:rgba(17,23,26,.94); }
+    .palette-trigger { display:flex; align-items:center; gap:12px; padding:11px 14px; border:1px solid #345646; border-radius:9px; background:#10251a; color:var(--green); cursor:pointer; }
+    .palette-trigger kbd { padding:2px 6px; border:1px solid #456b56; border-radius:4px; color:#c5e9d3; font-size:11px; }
+    .current { min-width:0; display:flex; align-items:center; gap:8px; color:var(--muted); }
+    .current strong { overflow:hidden; color:var(--text); font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+    .command-input { min-width:0; flex:1; padding:11px 14px; border:1px solid var(--line); border-radius:9px; outline:0; background:#0b1012; color:var(--text); }
+    .send { padding:11px 20px; border:0; border-radius:8px; background:var(--green); color:#07100b; font-weight:700; cursor:pointer; }
+    .overlay { position:fixed; inset:0; display:none; place-items:start center; padding-top:12vh; background:rgba(0,0,0,.68); backdrop-filter:blur(6px); z-index:5; }
+    .overlay.open { display:grid; }
+    .palette { width:min(620px,calc(100vw - 28px)); overflow:hidden; border:1px solid #3b4c50; border-radius:14px; background:#11181b; box-shadow:0 28px 90px #000; }
+    .search { display:flex; align-items:center; gap:10px; padding:16px; border-bottom:1px solid var(--line); color:var(--muted); }
+    .search input { min-width:0; flex:1; border:0; outline:0; background:transparent; color:var(--text); font-size:15px; }
+    .search kbd { padding:3px 7px; border:1px solid var(--line); border-radius:5px; font-size:10px; }
+    .results { max-height:56vh; overflow:auto; padding:10px; }
+    .group-title { padding:10px 10px 6px; color:var(--muted); font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
+    .item { width:100%; display:grid; grid-template-columns:28px 1fr auto; gap:10px; align-items:center; padding:11px 10px; border:1px solid transparent; border-radius:8px; background:transparent; text-align:left; cursor:pointer; }
+    .item:hover,.item.selected { border-color:#355342; background:#15251c; }
+    .item-icon { color:var(--green); text-align:center; } .item-label { color:var(--text); } .item-help { display:block; margin-top:2px; color:var(--muted); font-size:11px; }
+    .item-key { color:var(--muted); font-size:10px; }
+    @media(max-width:650px) { .app { grid-template-rows:60px 1fr auto; } .topbar { padding:0 16px; } .context span { display:none; } .composer { flex-wrap:wrap; padding:12px; } .current { order:3; width:100%; } .command-input { min-width:0; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar"><div class="brand">PRISM / COMMAND PALETTE</div><div class="context"><i class="signal"></i><span>WIN-LAB-07</span><span>HOLLOW · DLLHOST.EXE</span></div></header>
+    <section class="main"><div class="empty"><div class="glyph">⌘</div><h1>One surface for every task</h1><p>Open the palette with the button below or press Ctrl/Cmd K. Search by action, category, or shortcut.</p></div></section>
+    <footer class="composer">
+      <button class="palette-trigger" id="open"><span>Choose task</span><kbd>Ctrl/Cmd K</kbd></button>
+      <div class="current">selected / <strong id="selected">Shell</strong></div>
+      <input class="command-input" id="input" placeholder="Command or data..." autocomplete="off">
+      <button class="send" id="send">SEND</button>
+    </footer>
+  </main>
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="Choose task">
+    <div class="palette">
+      <div class="search"><span>/</span><input id="search" placeholder="Search tasks..." autocomplete="off"><kbd>ESC</kbd></div>
+      <div class="results" id="results"></div>
+    </div>
+  </div>
+  <script>
+    const commands = [
+      { group:'Common', icon:'>', label:'Shell', help:'Run a command on the selected agent', key:'1' },
+      { group:'Common', icon:'+', label:'Sysinfo', help:'Collect host and process metadata', key:'2' },
+      { group:'Common', icon:'[]', label:'Screenshot', help:'Capture the current desktop', key:'3' },
+      { group:'Files', icon:'/', label:'File list', help:'List a directory and return entries', key:'4' },
+      { group:'Files', icon:'=', label:'Upload', help:'Send a file to the selected agent', key:'5' },
+      { group:'Files', icon:'<', label:'Download', help:'Retrieve a file from the selected agent', key:'6' },
+      { group:'Session', icon:'~', label:'Set sleep', help:'Change beacon interval and jitter', key:'7' },
+      { group:'Session', icon:'!', label:'Exit', help:'Request agent shutdown', key:'8' }
+    ];
+    const overlay = document.getElementById('overlay');
+    const search = document.getElementById('search');
+    const results = document.getElementById('results');
+    const selected = document.getElementById('selected');
+    let index = 0;
+    function render() {
+      const query = search.value.toLowerCase().trim();
+      const visible = commands.filter(item => `${item.group} ${item.label} ${item.help}`.toLowerCase().includes(query));
+      results.textContent = '';
+      let group = '';
+      visible.forEach((item, itemIndex) => {
+        if (item.group !== group) { group = item.group; const title = document.createElement('div'); title.className = 'group-title'; title.textContent = group; results.appendChild(title); }
+        const button = document.createElement('button'); button.className = 'item' + (itemIndex === index ? ' selected' : '');
+        button.innerHTML = `<span class="item-icon">${item.icon}</span><span><b class="item-label">${item.label}</b><small class="item-help">${item.help}</small></span><span class="item-key">${item.key}</span>`;
+        button.addEventListener('click', () => choose(item)); results.appendChild(button);
+      });
+      if (!visible.length) { const empty = document.createElement('div'); empty.className = 'group-title'; empty.textContent = 'No matching tasks'; results.appendChild(empty); }
+    }
+    function openPalette() { overlay.classList.add('open'); search.value = ''; index = 0; render(); search.focus(); }
+    function closePalette() { overlay.classList.remove('open'); document.getElementById('input').focus(); }
+    function choose(item) { selected.textContent = item.label; closePalette(); }
+    document.getElementById('open').addEventListener('click', openPalette);
+    search.addEventListener('input', () => { index = 0; render(); });
+    overlay.addEventListener('click', event => { if (event.target === overlay) closePalette(); });
+    document.addEventListener('keydown', event => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); openPalette(); }
+      if (event.key === 'Escape' && overlay.classList.contains('open')) closePalette();
+      if (!overlay.classList.contains('open')) return;
+      const visible = commands.filter(item => `${item.group} ${item.label} ${item.help}`.toLowerCase().includes(search.value.toLowerCase().trim()));
+      if (event.key === 'ArrowDown') { event.preventDefault(); index = Math.min(index + 1, visible.length - 1); render(); }
+      if (event.key === 'ArrowUp') { event.preventDefault(); index = Math.max(index - 1, 0); render(); }
+      if (event.key === 'Enter' && visible[index]) choose(visible[index]);
+    });
+    document.getElementById('send').addEventListener('click', () => document.getElementById('input').value = '');
+  </script>
+</body>
+</html>

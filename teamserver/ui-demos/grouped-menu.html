@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prism UI Demo - Grouped Menu</title>
+  <style>
+    :root { color-scheme:dark; --bg:#090b0b; --panel:#0f1515; --panel-2:#141d1c; --line:#263532; --text:#dce8e2; --muted:#71817c; --green:#75edac; --green-bg:#133423; --amber:#eeba67; }
+    * { box-sizing:border-box; } html,body { height:100%; margin:0; }
+    body { background:var(--bg); color:var(--text); font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; }
+    button,input { font:inherit; } button { color:inherit; }
+    .app { min-height:100%; display:grid; grid-template-rows:62px 1fr 116px; }
+    .header { display:flex; align-items:center; justify-content:space-between; padding:0 24px; border-bottom:1px solid var(--line); background:#0b1010; }
+    .brand { color:var(--green); letter-spacing:.18em; font-weight:700; } .session { display:flex; align-items:center; gap:9px; color:var(--muted); font-size:11px; }
+    .pulse { width:7px; height:7px; border-radius:50%; background:var(--green); box-shadow:0 0 12px var(--green); }
+    .content { min-height:0; display:flex; flex-direction:column; padding:24px; }
+    .context { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:18px; } .title { color:var(--green); } .title span { color:var(--muted); }
+    .meta { text-align:right; color:var(--muted); font-size:11px; } .meta b { color:var(--amber); font-weight:500; }
+    .terminal { flex:1; min-height:0; overflow:auto; padding:20px; border:1px solid var(--line); border-radius:10px; background:linear-gradient(160deg,#0d1413,#080b0b); }
+    .terminal p { margin:0 0 14px; color:#a9bbb3; } .terminal p::before { content:'09:42:17  '; color:var(--muted); } .terminal p strong { color:var(--green); font-weight:500; }
+    .footer { position:relative; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:12px; padding:14px 20px; border-top:1px solid var(--line); background:var(--panel); }
+    .menu-wrap { position:relative; }
+    .menu-button { display:flex; align-items:center; gap:14px; min-width:190px; padding:10px 12px; border:1px solid #3c604b; border-radius:8px; background:var(--green-bg); text-align:left; cursor:pointer; }
+    .menu-button:hover,.menu-button.open { border-color:var(--green); } .menu-button .icon { color:var(--green); } .menu-button .label { flex:1; } .menu-button small { display:block; margin-top:2px; color:var(--muted); font-size:10px; } .chevron { color:var(--muted); }
+    .menu { position:absolute; bottom:calc(100% + 10px); left:0; width:290px; display:none; padding:8px; border:1px solid #3a4b47; border-radius:10px; background:#121a19; box-shadow:0 18px 50px #000; z-index:3; }
+    .menu.open { display:block; } .menu-group { padding:7px 8px 5px; color:var(--muted); font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
+    .menu-item { width:100%; display:grid; grid-template-columns:22px 1fr auto; gap:8px; align-items:center; padding:9px 8px; border:1px solid transparent; border-radius:6px; background:transparent; text-align:left; cursor:pointer; }
+    .menu-item:hover,.menu-item.active { border-color:#345b43; background:#173023; } .menu-item .icon { color:var(--green); text-align:center; } .menu-item small { display:block; margin-top:2px; color:var(--muted); font-size:10px; } .menu-item kbd { color:var(--muted); font-size:10px; }
+    .input { min-width:0; display:flex; border:1px solid var(--line); border-radius:8px; background:#090d0d; overflow:hidden; } .input input { min-width:0; flex:1; padding:0 14px; border:0; outline:0; background:transparent; color:var(--text); } .input input::placeholder { color:#53625e; }
+    .send { padding:0 19px; border:0; border-left:1px solid #315c45; background:var(--green); color:#07100b; font-weight:700; cursor:pointer; }
+    .state { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:10px; white-space:nowrap; } .state i { width:6px; height:6px; border-radius:50%; background:var(--green); }
+    @media(max-width:700px) { .app { grid-template-rows:58px 1fr auto; } .header { padding:0 14px; } .session span { display:none; } .content { padding:16px; } .footer { grid-template-columns:1fr auto; padding:12px; } .menu-wrap { grid-column:1 / -1; } .menu-button { width:100%; } .menu { width:100%; } .state { display:none; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="header"><div class="brand">PRISM / GROUPED MENU</div><div class="session"><i class="pulse"></i><span>secure session</span> WIN-LAB-07</div></header>
+    <section class="content">
+      <div class="context"><div class="title"><span>target / </span>WIN-LAB-07</div><div class="meta"><b>HOLLOW</b> · DLLHOST.EXE<br>last checkin 18 sec ago</div></div>
+      <div class="terminal"><p><strong>CHECKIN</strong> beacon received · sleep 60s · jitter 20%</p><p><strong>SYSINFO</strong> Windows 11 Pro 23H2 · x64 · PID 8420</p><p><strong>TASK</strong> screenshot completed · 184 KB returned</p></div>
+    </section>
+    <footer class="footer">
+      <div class="menu-wrap">
+        <button class="menu-button" id="menuButton" aria-expanded="false"><span class="icon">&gt;_</span><span class="label"><b id="selected">Shell</b><small id="description">Run a command on target</small></span><span class="chevron">^</span></button>
+        <div class="menu" id="menu" role="menu">
+          <div class="menu-group">Execute</div>
+          <button class="menu-item active" data-label="Shell" data-description="Run a command on target"><span class="icon">&gt;</span><span>Shell<small>Command execution</small></span><kbd>1</kbd></button>
+          <button class="menu-item" data-label="Sysinfo" data-description="Collect host metadata"><span class="icon">+</span><span>Sysinfo<small>OS, user, process and network</small></span><kbd>2</kbd></button>
+          <button class="menu-item" data-label="Screenshot" data-description="Capture the desktop"><span class="icon">[]</span><span>Screenshot<small>Return a desktop capture</small></span><kbd>3</kbd></button>
+          <div class="menu-group">Files</div>
+          <button class="menu-item" data-label="File list" data-description="List a directory"><span class="icon">/</span><span>File list<small>Enumerate a path</small></span><kbd>4</kbd></button>
+          <button class="menu-item" data-label="Upload" data-description="Send a file to target"><span class="icon">=</span><span>Upload<small>Transfer an artifact</small></span><kbd>5</kbd></button>
+          <button class="menu-item" data-label="Download" data-description="Retrieve a file"><span class="icon">&lt;</span><span>Download<small>Retrieve an artifact</small></span><kbd>6</kbd></button>
+          <div class="menu-group">Session</div>
+          <button class="menu-item" data-label="Set sleep" data-description="Change beacon timing"><span class="icon">~</span><span>Set sleep<small>Interval and jitter</small></span><kbd>7</kbd></button>
+          <button class="menu-item" data-label="Exit" data-description="Request agent shutdown"><span class="icon">!</span><span>Exit<small>End the target session</small></span><kbd>8</kbd></button>
+        </div>
+      </div>
+      <form class="input" id="form"><input id="input" placeholder="Enter command or data..." autocomplete="off"><button class="send">SEND</button></form>
+      <div class="state"><i></i> WS CONNECTED</div>
+    </footer>
+  </main>
+  <script>
+    const button = document.getElementById('menuButton');
+    const menu = document.getElementById('menu');
+    const selected = document.getElementById('selected');
+    const description = document.getElementById('description');
+    function toggleMenu(force) { const open = force ?? !menu.classList.contains('open'); menu.classList.toggle('open', open); button.classList.toggle('open', open); button.setAttribute('aria-expanded', open); }
+    button.addEventListener('click', () => toggleMenu());
+    document.querySelectorAll('.menu-item').forEach(item => item.addEventListener('click', () => {
+      document.querySelectorAll('.menu-item').forEach(entry => entry.classList.remove('active'));
+      item.classList.add('active'); selected.textContent = item.dataset.label; description.textContent = item.dataset.description; toggleMenu(false); document.getElementById('input').focus();
+    }));
+    document.addEventListener('click', event => { if (!event.target.closest('.menu-wrap')) toggleMenu(false); });
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') toggleMenu(false); });
+    document.getElementById('form').addEventListener('submit', event => { event.preventDefault(); document.getElementById('input').value = ''; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{
+    "input":  "../implant.exe",
+    "output": "../implant.protected.exe",
+    "backup": false,
+
+    "use-data-section":    false,
+    "base-section-name":   "",
+    "map-file-path":       "",
+    "pdb-file-path":       "",
+
+    "virtualizer": {
+        "entry-point":    false,
+        "virtual-machine": { "count": 3 },
+        "virtualization": [],
+        "dual-mode":      []
+    },
+
+    "obfuscator": {
+        "entry-point":     false,
+        "function-entry":  false,
+        "obfuscation":     [],
+        "flattening":      []
+    },
+
+    "protector": {
+        "compress":            true,
+        "symbol-data":         false,
+        "mutate-import-table": false,
+        "remove-import-table": false,
+        "allow-wine-system":   true,
+        "extension":           ["axion64", "extsmm64"],
+        "raw-data":            [],
+        "anti-tamper": {
+            "enable":  false,
+            "message": "Tamper detected."
+        },
+        "reflection": {
+            "enable":     false,
+            "ldr-update": false
+        }
+    },
+
+    "address-range": []
+}
